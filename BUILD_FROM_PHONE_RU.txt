@@ -1,0 +1,14 @@
+СБОРКА APK С ТЕЛЕФОНА ЧЕРЕЗ GITHUB ACTIONS
+
+1. Открой https://github.com/ и создай бесплатный аккаунт или войди.
+2. Нажми + -> New repository. Название: ToiletSnakeAndroid. Выбери Public или Private, затем Create repository.
+3. На странице репозитория нажми Add file -> Upload files.
+4. Распакуй ZIP проекта на телефоне. Загрузи ВСЁ содержимое папки ToiletSnakeAndroid в корень репозитория, включая скрытую папку .github.
+   Важно: если файловый менеджер не показывает .github, включи показ скрытых файлов. В репозитории должен появиться путь .github/workflows/build-apk.yml.
+5. Нажми Commit changes.
+6. Открой вкладку Actions. Выбери workflow "Build Android APK". Если запуск не начался автоматически, нажми Run workflow -> Run workflow.
+7. Дождись зелёной галочки у запуска. Открой его, прокрути вниз до Artifacts и скачай ToiletSnake-debug-apk.
+8. Распакуй скачанный ZIP — внутри будет app-debug.apk. Открой APK на телефоне и подтверди установку, если Android спросит.
+
+Сборка выполняется на серверах GitHub. Android Studio на телефоне не нужна.
+Если GitHub показывает предупреждение о workflow или Actions, разреши запуск Actions для репозитория.

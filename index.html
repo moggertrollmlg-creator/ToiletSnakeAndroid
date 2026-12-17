@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Унитазная гусеница</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#08090d">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;
+    font-family:-apple-system,system-ui,"SF Pro Display",Roboto,sans-serif;
+    background:radial-gradient(130% 42% at 50% -8%,rgba(255,255,255,.18),transparent 62%),#050505}
+  button{font-family:inherit;touch-action:manipulation}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;z-index:1}
+
+  #hud{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 8px);text-align:center;z-index:2;pointer-events:none}
+  #score{display:inline-block;font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.03em}
+  #lvl{margin-top:1px;font-size:11px;font-weight:700;letter-spacing:.22em;color:rgba(255,255,255,.45)}
+  #chips{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px;padding:0 8px}
+  .chip{height:30px;padding:0 10px;border-radius:999px;display:flex;align-items:center;gap:5px;white-space:nowrap;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);font-size:12px;font-weight:700}
+  .chip span{color:rgba(255,255,255,.5);font-weight:500}
+  .chip i{font-style:normal;color:#fff}
+  .chip.gold i{color:#d4a017}
+  .chip.rec{border-color:rgba(255,255,255,.7);box-shadow:0 0 14px rgba(255,255,255,.25)}
+  #fx{display:flex;justify-content:center;gap:8px;min-height:32px;margin-top:8px}
+  .pill{position:relative;height:30px;padding:0 13px 0 11px;border-radius:999px;display:flex;align-items:center;gap:7px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);font-size:12px;font-weight:700;overflow:hidden;white-space:nowrap}
+  .pill b{width:9px;height:9px;border-radius:50%;display:block}
+  .pill u{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;text-decoration:none}
+
+  #board{position:fixed;z-index:0;border-radius:30px;background:#0c0c0c;border:1px solid rgba(255,255,255,.14)}
+  #overlay{position:fixed;z-index:2;border-radius:30px;background:rgba(0,0,0,.76);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:none;transition:opacity .25s}
+  #overlay.hide{opacity:0}
+  #overlay.hide .shopbtn{pointer-events:none}
+  #overlay .s{font-size:19px;font-weight:700}
+  #overlay .r{margin-top:4px;font-size:14px;font-weight:600;color:rgba(255,255,255,.55)}
+  #overlay .r2{margin-top:4px;font-size:14px;font-weight:700;color:#d4a017}
+  #overlay .play{margin-top:20px;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8d8de);
+    display:flex;align-items:center;justify-content:center}
+  #overlay .play svg{margin-left:5px}
+  .shopbtn{pointer-events:auto;margin-top:22px;height:44px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.28);
+    background:rgba(255,255,255,.07);color:#fff;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .shopbtn em{font-style:normal;color:#d4a017}
+
+  /* ---------- магазин ---------- */
+  #shop{position:fixed;inset:0;z-index:20;background:rgba(5,5,5,.97);display:flex;flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 14px);
+    transform:translateY(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+  #shop.open{transform:none;visibility:visible}
+  #shop .top{display:flex;align-items:center;gap:10px}
+  #shop h2{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em;flex:1}
+  .coins{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);
+    display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+  .coins::before{content:"";width:12px;height:12px;border-radius:50%;background:#d4a017;box-shadow:0 0 10px rgba(212,160,23,.7)}
+  .x{width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-size:18px}
+  .tabs{display:flex;gap:8px;margin:14px 0 12px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none;height:38px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#fff;font-size:14px;font-weight:700}
+  .tab.on{background:#fff;color:#000;border-color:#fff}
+  #list{flex:1;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+  .card{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:10px;border-radius:24px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12)}
+  .card.eq{border-color:rgba(255,255,255,.55)}
+  .pv{flex:none;width:54px;height:54px;border-radius:18px;background:#0c0c0c;border:1px solid rgba(255,255,255,.1);
+    display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;overflow:hidden}
+  .pv .sw{width:36px;height:14px;border-radius:8px}
+  .pv .hd{border-radius:50%;background:#fff}
+  .tx{flex:1;min-width:0}
+  .nm{font-size:16px;font-weight:700}
+  .ds{margin-top:2px;font-size:12px;color:rgba(255,255,255,.5);line-height:1.25}
+  .pips{margin-top:6px;display:flex;gap:5px}
+  .pips i{width:18px;height:6px;border-radius:3px;background:rgba(255,255,255,.15)}
+  .pips i.on{background:#d4a017}
+  .buy{flex:none;min-width:84px;height:40px;padding:0 14px;border:0;border-radius:999px;background:#fff;color:#000;font-size:14px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;gap:6px}
+  .buy.dim{background:rgba(255,255,255,.12);color:rgba(255,255,255,.45)}
+  .buy.sel{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+  .buy.max{background:transparent;color:#d4a017;border:1px solid rgba(212,160,23,.6)}
+  .buy .d{width:9px;height:9px;border-radius:50%;background:#d4a017}
+  .hint{margin:4px 2px 12px;font-size:12px;color:rgba(255,255,255,.4)}
+
+  /* Liquid Glass + нижняя навигация */
+  #shop{background:rgba(7,8,13,.72);backdrop-filter:blur(28px) saturate(155%);-webkit-backdrop-filter:blur(28px) saturate(155%)}
+  #shop .top{padding:10px 0 14px}
+  .card{background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035));backdrop-filter:blur(18px);border-color:rgba(255,255,255,.15);box-shadow:inset 0 1px rgba(255,255,255,.07)}
+  .tab{background:rgba(255,255,255,.055);backdrop-filter:blur(12px)}
+  .buy{box-shadow:0 5px 18px rgba(255,255,255,.09)}
+  #bottomNav{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);height:66px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:5px;border:1px solid rgba(255,255,255,.2);border-radius:23px;background:rgba(34,36,45,.48);backdrop-filter:blur(28px) saturate(170%);-webkit-backdrop-filter:blur(28px) saturate(170%);box-shadow:0 12px 40px #0009,inset 0 1px rgba(255,255,255,.14)}
+  .navbtn{border:1px solid transparent;border-radius:17px;background:transparent;color:rgba(255,255,255,.64);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:800}
+  .navbtn .ico{font-size:19px}.navbtn.active{background:linear-gradient(145deg,rgba(255,255,255,.21),rgba(255,255,255,.065));border-color:rgba(255,255,255,.19);color:#fff;box-shadow:inset 0 1px rgba(255,255,255,.14)}
+  #shop{padding-bottom:calc(env(safe-area-inset-bottom) + 88px)}
+  .mapCard{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:10px;border-radius:20px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14)}
+  .mapPreview{width:62px;height:54px;border-radius:14px;flex:none;border:1px solid #ffffff30}
+  .mapCard .tx{flex:1;min-width:0}
+  .questCard{padding:14px;margin-bottom:9px;border-radius:19px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14)}
+  .questTop{display:flex;justify-content:space-between;gap:8px;font-weight:800}
+  .questDesc{font-size:12px;color:#ffffff80;margin-top:5px}
+  .questBar{height:6px;border-radius:8px;background:#ffffff20;margin-top:10px;overflow:hidden}
+  .questBar i{display:block;height:100%;background:#fff;border-radius:8px}
+  .questClaim{margin-top:10px;height:34px;padding:0 14px;border:0;border-radius:99px;background:#fff;color:#000;font-weight:800}
+  .profileHero{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid rgba(255,255,255,.18);border-radius:25px;background:linear-gradient(140deg,rgba(255,255,255,.15),rgba(255,255,255,.045));margin-bottom:12px}
+  .avatar{width:62px;height:62px;border-radius:20px;display:grid;place-items:center;font-size:32px;background:linear-gradient(145deg,#454955,#171a22);border:1px solid #ffffff30}
+  .profileNick{font-size:18px;font-weight:850}.profileSub{font-size:11px;color:rgba(255,255,255,.5);margin-top:4px}
+  .xpbar{height:6px;border-radius:9px;background:#ffffff20;margin-top:10px;overflow:hidden}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#d4a017,#fff0a8);border-radius:9px}
+  .profileGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .metric{padding:14px;border:1px solid rgba(255,255,255,.14);border-radius:19px;background:rgba(255,255,255,.055)}
+  .metric b{display:block;font-size:23px}.metric span{font-size:11px;color:rgba(255,255,255,.48)}
+  .profileSection{font-size:11px;font-weight:850;letter-spacing:.13em;color:rgba(255,255,255,.45);margin:18px 2px 9px}
+  .achievement{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid rgba(255,255,255,.13);border-radius:17px;background:rgba(255,255,255,.05);margin-bottom:8px}
+  .achievement .aico{font-size:22px}.achievement small{display:block;color:rgba(255,255,255,.45);margin-top:3px}
+  .achievement.locked{opacity:.42}
+  .dangerHint{color:#ff8b8b}
+  @media(min-width:700px){#bottomNav{width:390px;left:50%;right:auto;transform:translateX(-50%)}#shop{width:440px;left:50%;right:auto;transform:translate(-50%,102%);border-left:1px solid rgba(255,255,255,.15);border-right:1px solid rgba(255,255,255,.15);border-radius:26px 26px 0 0}#shop.open{transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="score">0</div>
+  <div id="lvl">СКОРОСТЬ 1</div>
+  <div id="chips">
+    <div class="chip"><span>рекорд</span><i id="rec">0</i></div>
+    <div class="chip"><span>длина</span><i id="len">3</i></div>
+    <div class="chip"><span>бонусов</span><i id="bon">0</i></div>
+    <div class="chip gold"><span>монет</span><i id="coinsChip">0</i></div>
+  </div>
+  <div id="fx"></div>
+</div>
+<div id="board"></div>
+<canvas id="c"></canvas>
+<div id="overlay"></div>
+
+<div id="shop">
+  <div class="top"><h2>Магазин</h2><div class="coins" id="shopCoins">0</div><button class="x" id="shopClose" aria-label="Закрыть">✕</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</div>
+
+<nav id="bottomNav">
+  <button class="navbtn" data-page="profile"><span class="ico">♙</span>Профиль</button>
+  <button class="navbtn" data-page="shop"><span class="ico">◇</span>Магазин</button>
+  <button class="navbtn active" data-page="game"><span class="ico">▶</span>Игра</button>
+  <button class="navbtn" data-page="maps"><span class="ico">▧</span>Карты</button>
+</nav>
+
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const $ = id => document.getElementById(id);
+const boardEl = $('board'), overlay = $('overlay'), hudEl = $('hud'), fxEl = $('fx');
+const scoreEl = $('score'), lvlEl = $('lvl'), recEl = $('rec'), lenEl = $('len'), bonEl = $('bon'), coinsChip = $('coinsChip'), chipRec = $('rec').parentNode;
+const COLS = 15, PAD = 10, TAU = Math.PI * 2;
+
+// ---------- настройки игры ----------
+const RUSH = 2.6;
+const SPEEDUP_EVERY = 10, SPEEDUP_FACTOR = 0.88;
+const FOOD_MIN = 2, FOOD_MAX = 3;
+const BONUS_LIFE = 9000;
+const BONUS = {
+  shield: { name: 'Неуязвимость', color: '#4cc9f0', dur: 6000 },
+  slow:   { name: 'Замедление',   color: '#a78bfa', dur: 6000 },
+  x2:     { name: 'Очки ×2',      color: '#ffd23f', dur: 8000 },
+  shrink: { name: 'Сжатие',       color: '#ff6b9d', dur: 0 },
+};
+const BONUS_TYPES = Object.keys(BONUS);
+const MAPS = [
+  {id:'sewer',name:'Канализация',desc:'Классическая тёмная карта',price:0,bg:'#0c0c0c',dot:'rgba(255,255,255,.07)',preview:'linear-gradient(135deg,#101820,#050608)'},
+  {id:'space',name:'Космос',desc:'Звёздная глубина',price:120,bg:'#080d22',dot:'rgba(120,170,255,.18)',preview:'radial-gradient(circle at 30% 35%,#5266a8,#11152d 60%,#050711)'},
+  {id:'mint',name:'Мятный сад',desc:'Спокойные зелёные оттенки',price:180,bg:'#0b211c',dot:'rgba(130,255,200,.16)',preview:'linear-gradient(135deg,#164b3c,#071711)'},
+  {id:'lava',name:'Лавовая пещера',desc:'Жаркая красно-оранжевая карта',price:240,bg:'#24100e',dot:'rgba(255,130,70,.16)',preview:'linear-gradient(135deg,#71301b,#1b0908)'}
+];
+const QUESTS = [
+  {id:'score20',title:'Разогрев',desc:'Набери 20 очков за один забег',goal:20,reward:35,kind:'score'},
+  {id:'food15',title:'Большой аппетит',desc:'Съешь 15 кусочков еды',goal:15,reward:25,kind:'food'},
+  {id:'bonus5',title:'Охотник за бонусами',desc:'Подбери 5 бонусов',goal:5,reward:30,kind:'bonuses'}
+];
+
+// ---------- каталог магазина ----------
+const TRAILS = [
+  { id: 'none',    name: 'Без следа', desc: 'Чистый минимализм',            price: 0,   pv: '—' },
+  { id: 'sparks',  name: 'Искры',     desc: 'Белые искорки за хвостом',     price: 40,  pv: '✧' },
+  { id: 'bubbles', name: 'Пузырьки',  desc: 'Лёгкие пузырьки всплывают',    price: 80,  pv: '◦' },
+  { id: 'ghost',   name: 'Призрак',   desc: 'Угасающий шлейф-эхо',          price: 120, pv: '◐' },
+  { id: 'stars',   name: 'Звёзды',    desc: 'Золотые звёздочки',            price: 160, pv: '✦' },
+  { id: 'fire',    name: 'Огонь',     desc: 'Горящий след из углей',        price: 250, pv: '▲' },
+];
+const SKINS = [
+  { id: 'mono',  name: 'Классика', desc: 'Белый → чёрный',     price: 0,   head: [255,255,255], tail: [0,0,0] },
+  { id: 'gold',  name: 'Золото',   desc: 'Тёплый золотой',     price: 100, head: [255,232,160], tail: [60,28,0] },
+  { id: 'neon',  name: 'Неон',     desc: 'Бирюза → фиолет',    price: 150, head: [120,255,240], tail: [70,20,170] },
+  { id: 'ember', name: 'Уголь',    desc: 'Янтарь → бордо',     price: 200, head: [255,190,110], tail: [90,0,25] },
+  { id: 'ice',   name: 'Лёд',      desc: 'Голубой → тёмно-синий', price: 220, head: [210,240,255], tail: [10,30,90] },
+];
+const SIZES = [
+  { id: 's1',  name: 'Обычная голова',  desc: 'Размер ×1',                 price: 0,   mult: 1 },
+  { id: 's13', name: 'Крупная голова',  desc: 'Размер ×1.3',               price: 100, mult: 1.3 },
+  { id: 's16', name: 'Большая голова',  desc: 'Размер ×1.6',               price: 200, mult: 1.6 },
+  { id: 's2',  name: 'Огромная голова', desc: 'Размер ×2 — вдвое больше',  price: 350, mult: 2 },
+];
+const CATS = { trail: TRAILS, skin: SKINS, size: SIZES };
+const UPGS = [
+  { id: 'dur',   name: 'Долгие бонусы',  desc: '+25% к времени действия бонусов за уровень', prices: [60, 120, 200], pv: '⏱' },
+  { id: 'life',  name: 'Живучие очки',   desc: 'Очки живут на 1 сек дольше за уровень',      prices: [50, 100, 160], pv: '◔' },
+  { id: 'coin',  name: 'Больше монет',   desc: 'Монеты за очки ×1.5, затем ×2',              prices: [120, 250],     pv: '¢' },
+  { id: 'start', name: 'Щит на старте',  desc: 'Неуязвимость в начале забега: 3, затем 6 сек', prices: [150, 300],   pv: '◈' },
+  { id: 'bonus', name: 'Частые бонусы',  desc: 'Бонус каждые 8, затем каждые 6 очков',       prices: [150, 300],     pv: '✦' },
+];
+
+// ---------- сохранение ----------
+const freshSave = () => ({ coins: 0, owned: { trail: ['none'], skin: ['mono'], size: ['s1'] },
+  eq: { trail: 'none', skin: 'mono', size: 's1' }, upg: { dur: 0, life: 0, coin: 0, start: 0, bonus: 0 },
+  stats: { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0 }, nickname: 'Игрок', map: 'sewer', ownedMaps: ['sewer'], quests: {} });
+function loadSave(){
+  const f = freshSave();
+  try {
+    const s = JSON.parse(localStorage.getItem('tsnake_save') || 'null');
+    if (s){
+      f.coins = +s.coins || 0;
+      for (const k of ['trail', 'skin', 'size']){
+        if (s.owned && Array.isArray(s.owned[k])) f.owned[k] = [...new Set([...f.owned[k], ...s.owned[k]])];
+        if (s.eq && s.eq[k]) f.eq[k] = s.eq[k];
+      }
+      Object.assign(f.upg, s.upg || {});
+      Object.assign(f.stats, s.stats || {});
+      if (typeof s.nickname === 'string' && s.nickname.trim()) f.nickname = s.nickname.slice(0, 18);
+      if (s.map) f.map = s.map;
+      if (Array.isArray(s.ownedMaps)) f.ownedMaps = [...new Set([...f.ownedMaps, ...s.ownedMaps])];
+      if (s.quests && typeof s.quests === 'object') f.quests = s.quests;
+    }
+  } catch (e) {}
+  return f;
+}
+let save = loadSave();
+save.stats = { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0, ...(save.stats || {}) };
+save.ownedMaps = Array.isArray(save.ownedMaps) ? save.ownedMaps : ['sewer'];
+save.quests = save.quests || {};
+if (!save.ownedMaps.includes('sewer')) save.ownedMaps.unshift('sewer');
+save.nickname = save.nickname || 'Игрок';
+const persist = () => { try { localStorage.setItem('tsnake_save', JSON.stringify(save)); } catch (e) {} };
+
+// применённые улучшения/косметика
+let HEAD_RGB = [255, 255, 255], TAIL_RGB = [0, 0, 0], headMult = 1;
+const durMult = () => 1 + .25 * save.upg.dur;
+const foodLife = () => 5000 + 1000 * save.upg.life;
+const coinMult = () => [1, 1.5, 2][save.upg.coin];
+const bonusEvery = () => [10, 8, 6][save.upg.bonus];
+const startShield = () => [0, 3000, 6000][save.upg.start];
+function applyMap(){
+  const m = MAPS.find(x => x.id === save.map) || MAPS[0];
+  boardEl.style.background = m.bg;
+}
+function applyCosmetics(){
+  const sk = SKINS.find(s => s.id === save.eq.skin) || SKINS[0];
+  HEAD_RGB = sk.head; TAIL_RGB = sk.tail;
+  headMult = (SIZES.find(s => s.id === save.eq.size) || SIZES[0]).mult;
+}
+
+let w, h, cell, rows, ox, oy;
+const BIG_PLAY = '<svg width="40" height="40" viewBox="0 0 20 20"><path d="M5 2.5 L17 10 L5 17.5Z" fill="#000" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>';
+
+function layout(){
+  const d = window.devicePixelRatio || 1;
+  w = innerWidth; h = innerHeight;
+  c.width = w * d; c.height = h * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  const top = hudEl.getBoundingClientRect().bottom + 6, bottom = h - 92, sideM = 16;
+  cell = Math.floor((w - sideM * 2 - PAD * 2) / COLS);
+  rows = Math.max(8, Math.floor((bottom - top - PAD * 2) / cell));
+  ox = Math.floor((w - cell * COLS) / 2);
+  oy = top + PAD + Math.floor((bottom - top - PAD * 2 - cell * rows) / 2);
+  const box = { left: ox - PAD + 'px', top: oy - PAD + 'px', width: cell * COLS + PAD * 2 + 'px', height: cell * rows + PAD * 2 + 'px' };
+  Object.assign(boardEl.style, box); Object.assign(overlay.style, box);
+}
+addEventListener('resize', () => { layout(); if (state !== 'play') reset(); });
+
+// ---------- состояние ----------
+let best = 0;
+try { best = +localStorage.getItem('tsnake_best') || 0; } catch (e) {}
+
+let snake, prev, dir, queue, score = 0, state = 'ready', acc = 0, lastT = 0, curStep = 160;
+let foods = [], bonus = null, effects = {}, effDur = {}, pills = {}, texts = [], trail = [], tailPx = null;
+let parts = [], rings = [], pop = 0, headAng = 0;
+let gameTime = 0, nextSpawn = 0, nextBonusAt = 10, collected = 0, lastLevel = 0, newRecord = false, runCoins = 0;
+let debuff = null, nextDebuffAt = 0, growPending = 0, pausedFrom = null, panelPage = 'shop';
+
+const level = () => Math.floor(score / SPEEDUP_EVERY);
+const active = type => effects[type] && effects[type] > gameTime;
+function stepMs(){
+  let s = Math.max(55, 160 * Math.pow(SPEEDUP_FACTOR, level()));
+  if (active('slow')) s *= 1.6;
+  return s;
+}
+function earn(n){ save.coins += n; runCoins += n; persist(); }
+
+function updateHud(pulse){
+  scoreEl.textContent = score;
+  lvlEl.textContent = 'СКОРОСТЬ ' + (level() + 1);
+  recEl.textContent = Math.max(best, score);
+  lenEl.textContent = snake ? snake.length : 3;
+  bonEl.textContent = collected;
+  coinsChip.textContent = Math.floor(save.coins);
+  chipRec.classList.toggle('rec', score > 0 && score > best);
+  if (pulse) scoreEl.animate([{ transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
+}
+function ui(){
+  if (state === 'play' || state === 'paused'){ overlay.classList.add('hide'); return; }
+  let html = '';
+  if (state === 'dead'){
+    html += `<div class="s">Счёт ${score}</div><div class="r">${newRecord ? 'Новый рекорд!' : 'Рекорд ' + best}</div>` +
+            `<div class="r2">+${Math.round(runCoins)} монет · бонусов ${collected}</div>`;
+  }
+  html += `<div class="play">${BIG_PLAY}</div><button class="shopbtn">Магазин<em>${Math.floor(save.coins)}</em></button>`;
+  overlay.innerHTML = html;
+  overlay.classList.remove('hide');
+}
+
+const occupied = (x, y) =>
+  snake.some(s => s.x === x && s.y === y) || foods.some(f => f.x === x && f.y === y) ||
+  (bonus && bonus.x === x && bonus.y === y) || (debuff && debuff.x === x && debuff.y === y);
+function freeCell(){
+  for (let i = 0; i < 300; i++){
+    const x = (Math.random() * COLS) | 0, y = (Math.random() * rows) | 0;
+    if (!occupied(x, y)) return { x, y };
+  }
+  return null;
+}
+function spawnFood(){
+  const p = freeCell(); if (!p) return;
+  foods.push({ x: p.x, y: p.y, born: gameTime, life: foodLife() });
+}
+function ensureFood(){ let guard = 0; while (foods.length < FOOD_MIN && guard++ < FOOD_MIN + 4) { const before = foods.length; spawnFood(); if (foods.length === before) break; } }
+function spawnBonus(){
+  const p = freeCell(); if (!p) return;
+  bonus = { ...p, type: BONUS_TYPES[(Math.random() * BONUS_TYPES.length) | 0], born: gameTime };
+}
+const DEBUFF_TYPES = ['bomb', 'growth'];
+function scheduleDebuff(){ nextDebuffAt = gameTime + 5000 + Math.random() * 20000; }
+function spawnDebuff(){
+  if (debuff) return;
+  const p = freeCell(); if (!p) { scheduleDebuff(); return; }
+  debuff = { ...p, type: DEBUFF_TYPES[(Math.random() * DEBUFF_TYPES.length) | 0], born: gameTime, life: 8500 };
+  scheduleDebuff();
+}
+
+function reset(){
+  const cx = Math.floor(COLS / 2), cy = Math.floor(rows / 2);
+  snake = [{ x: cx, y: cy }, { x: cx - 1, y: cy }, { x: cx - 2, y: cy }];
+  prev = snake.map(s => ({ ...s }));
+  dir = { x: 1, y: 0 }; queue = []; score = 0; parts = []; rings = []; texts = []; trail = []; headAng = 0;
+  foods = []; bonus = null; debuff = null; growPending = 0; effects = {}; effDur = {}; collected = 0; lastLevel = 0; newRecord = false; runCoins = 0;
+  for (const k in pills){ pills[k].el.remove(); } pills = {};
+  gameTime = 0; nextSpawn = 1800; nextBonusAt = bonusEvery(); nextDebuffAt = 5000 + Math.random() * 20000; curStep = 160;
+  applyCosmetics(); applyMap(); ensureFood(); updateHud(false);
+}
+function setDir(nx, ny){
+  const ref = queue.length ? queue[queue.length - 1] : dir;
+  if ((ref.x === -nx && ref.y === -ny) || (ref.x === nx && ref.y === ny)) return;
+  if (queue.length < 3) queue.push({ x: nx, y: ny });
+}
+function start(){
+  reset(); state = 'play'; acc = 0;
+  save.stats.games++; persist();
+  if (startShield() > 0) startEffect('shield', startShield());
+  setNav('game'); ui();
+}
+
+function floatText(x, y, s, color){ texts.push({ x, y, s, color, life: 60 }); }
+const cellX = x => ox + (x + .5) * cell, cellY = y => oy + (y + .5) * cell;
+
+function startEffect(type, dur){
+  effects[type] = gameTime + dur; effDur[type] = dur;
+  if (!pills[type]){
+    const def = BONUS[type];
+    const el = document.createElement('div'); el.className = 'pill';
+    el.innerHTML = `<b style="background:${def.color}"></b>${def.name}<u style="background:${def.color}"></u>`;
+    fxEl.appendChild(el);
+    pills[type] = { el, bar: el.querySelector('u') };
+  }
+}
+function applyBonus(b){
+  const def = BONUS[b.type];
+  collected++; save.stats.bonuses++; persist(); earn(3);
+  floatText(cellX(b.x), cellY(b.y) - cell, def.name, def.color);
+  burstAt(cellX(b.x), cellY(b.y), 14, def.color);
+  if (b.type === 'shrink'){
+    const cut = Math.min(4, snake.length - 3);
+    if (cut > 0) snake.splice(snake.length - cut, cut);
+  } else startEffect(b.type, def.dur * durMult());
+}
+function burstAt(x, y, n, color){
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * TAU, s = 1 + Math.random() * 2.8;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30, color });
+  }
+}
+
+function tick(){
+  if (queue.length) dir = queue.shift();
+  const shield = active('shield');
+  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+  const outside = head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= rows;
+  if (shield && outside){ head.x = (head.x + COLS) % COLS; head.y = (head.y + rows) % rows; }
+
+  const fi = foods.findIndex(f => f.x === head.x && f.y === head.y);
+  const eat = fi >= 0;
+  const body = eat ? snake : snake.slice(0, -1);
+  const dead = !shield && (outside || body.some(s => s.x === head.x && s.y === head.y));
+  prev = snake.map(s => ({ ...s }));
+  if (dead){
+    state = 'dead';
+    save.stats.xp += Math.max(5, score + collected * 4); persist();
+    newRecord = score > best;
+    if (newRecord){ best = score; try { localStorage.setItem('tsnake_best', best); } catch (e) {} }
+    updateHud(false); ui(); return;
+  }
+  snake.unshift(head);
+  if (eat){
+    const f = foods.splice(fi, 1)[0];
+    const gain = active('x2') ? 2 : 1;
+    score += gain; pop = 1;
+    save.stats.food++;
+    save.stats.bestRunScore = Math.max(save.stats.bestRunScore || 0, score);
+    persist();
+    earn(gain * coinMult());
+    const x = cellX(f.x), y = cellY(f.y);
+    rings.push({ x, y, life: 24 });
+    burstAt(x, y, 12, '#fff');
+    if (gain === 2) floatText(x, y - cell * .8, '+2', '#ffd23f');
+    ensureFood();
+  } else if (growPending > 0) growPending--; else snake.pop();
+
+  if (bonus && bonus.x === head.x && bonus.y === head.y){ applyBonus(bonus); bonus = null; }
+  if (debuff && debuff.x === head.x && debuff.y === head.y){
+    const d = debuff; debuff = null; save.stats.debuffs++; persist();
+    if (d.type === 'bomb'){
+      score = Math.max(0, score - 3);
+      floatText(cellX(d.x), cellY(d.y) - cell, '−3 очка', '#ff7272');
+      burstAt(cellX(d.x), cellY(d.y), 16, '#ff5555');
+    } else {
+      growPending += 4;
+      floatText(cellX(d.x), cellY(d.y) - cell, 'Длиннее!', '#ff9b72');
+      burstAt(cellX(d.x), cellY(d.y), 14, '#ff9b72');
+    }
+    updateHud(false); scheduleDebuff();
+  }
+
+  if (score >= nextBonusAt){ nextBonusAt += bonusEvery(); spawnBonus(); }
+  const lv = level();
+  if (lv !== lastLevel){
+    lastLevel = lv;
+    lvlEl.animate([{ color: '#fff', transform: 'scale(1.35)' }, { color: 'rgba(255,255,255,.45)', transform: 'scale(1)' }], { duration: 600 });
+    floatText(ox + cell * COLS / 2, oy + cell * 1.2, 'Скорость ' + (lv + 1), '#fff');
+  }
+  updateHud(eat);
+}
+
+// ---------- ввод ----------
+let sx = null, sy = null;
+c.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+c.addEventListener('pointermove', e => {
+  if (sx == null || state !== 'play') return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (Math.hypot(dx, dy) > 14){
+    if (Math.abs(dx) > Math.abs(dy)) setDir(Math.sign(dx), 0); else setDir(0, Math.sign(dy));
+    sx = e.clientX; sy = e.clientY;
+  }
+});
+c.addEventListener('pointerup', e => {
+  if (sx != null && Math.hypot(e.clientX - sx, e.clientY - sy) < 12 && state !== 'play') start();
+  sx = null;
+});
+c.addEventListener('pointercancel', () => { sx = null; });
+addEventListener('keydown', e => {
+  if (shopOpen){ if (e.key === 'Escape') closeShop(); return; }
+  const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+              w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] }[e.key];
+  if (m){ if (state !== 'play') start(); setDir(...m); e.preventDefault(); }
+  else if (e.key === ' ' && state !== 'play') start();
+});
+
+// ---------- магазин ----------
+const shopEl = $('shop'), listEl = $('list'), tabsEl = $('tabs'), shopCoins = $('shopCoins');
+const TABS = [['trail', 'Следы'], ['skin', 'Скины'], ['size', 'Размер'], ['upg', 'Улучшения']];
+let shopOpen = false, tab = 'trail';
+
+function setNav(page){
+  document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+}
+function pauseForPanel(page){
+  if (!shopOpen) {
+    pausedFrom = state;
+    if (state === 'play') state = 'paused';
+    shopOpen = true; shopEl.classList.add('open');
+  }
+  panelPage = page;
+  if (page === 'shop') renderShop(); else if (page === 'profile') renderProfile(); else renderMaps();
+  setNav(page);
+}
+function openShop(){ pauseForPanel('shop'); }
+function openProfile(){ pauseForPanel('profile'); }
+function openMaps(){ pauseForPanel('maps'); }
+function closeShop(){
+  shopOpen = false; shopEl.classList.remove('open'); applyCosmetics();
+  if (state === 'paused') state = 'play';
+  if (state !== 'play') ui(); else overlay.classList.add('hide');
+  setNav('game');
+}
+overlay.addEventListener('click', e => { if (e.target.closest('.shopbtn')) openShop(); });
+$('shopClose').addEventListener('click', closeShop);
+document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', () => {
+  const page = b.dataset.page;
+  if (page === 'shop') openShop();
+  else if (page === 'profile') openProfile();
+  else if (page === 'maps') openMaps();
+  else { if (shopOpen) closeShop(); else setNav('game'); }
+}));
+
+function previewHTML(cat, it){
+  if (cat === 'skin') return `<div class="sw" style="background:linear-gradient(90deg,rgb(${it.head}),rgb(${it.tail}))"></div>`;
+  if (cat === 'size'){ const d = Math.round(12 * it.mult); return `<div class="hd" style="width:${d}px;height:${d}px"></div>`; }
+  return it.pv;
+}
+function renderShop(){
+  $('shop').querySelector('h2').textContent = 'Магазин';
+  tabsEl.style.display = ''; listEl.style.display = '';
+  shopCoins.textContent = Math.floor(save.coins);
+  tabsEl.innerHTML = TABS.map(([id, n]) => `<button class="tab ${id === tab ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('');
+  let html = '';
+  if (tab === 'upg'){
+    html += `<div class="hint">Улучшения постоянные: действуют во всех следующих забегах.</div>`;
+    for (const u of UPGS){
+      const lvl = save.upg[u.id] || 0, max = u.prices.length;
+      const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      let btn;
+      if (lvl >= max) btn = `<button class="buy max" disabled>Макс.</button>`;
+      else { const p = u.prices[lvl]; btn = `<button class="buy ${save.coins >= p ? '' : 'dim'}" data-act="up" data-id="${u.id}"><span class="d"></span>${p}</button>`; }
+      html += `<div class="card"><div class="pv">${u.pv}</div><div class="tx"><div class="nm">${u.name}</div><div class="ds">${u.desc}</div><div class="pips">${pips}</div></div>${btn}</div>`;
+    }
+  } else {
+    if (tab === 'size') html += `<div class="hint">Размер головы — чисто визуальный: хитбокс остаётся клеткой.</div>`;
+    for (const it of CATS[tab]){
+      const owned = save.owned[tab].includes(it.id), eq = save.eq[tab] === it.id;
+      let btn;
+      if (eq) btn = `<button class="buy sel" disabled>Выбрано</button>`;
+      else if (owned) btn = `<button class="buy" data-act="eq" data-cat="${tab}" data-id="${it.id}">Выбрать</button>`;
+      else btn = `<button class="buy ${save.coins >= it.price ? '' : 'dim'}" data-act="buy" data-cat="${tab}" data-id="${it.id}"><span class="d"></span>${it.price}</button>`;
+      html += `<div class="card ${eq ? 'eq' : ''}"><div class="pv">${previewHTML(tab, it)}</div><div class="tx"><div class="nm">${it.name}</div><div class="ds">${it.desc}</div></div>${btn}</div>`;
+    }
+  }
+  listEl.innerHTML = html;
+}
+
+function questProgress(q){
+  if(q.kind==='score') return Math.min(q.goal, save.stats.bestRunScore || score);
+  if(q.kind==='food') return Math.min(q.goal, save.stats.food || 0);
+  if(q.kind==='bonuses') return Math.min(q.goal, save.stats.bonuses || 0);
+  return 0;
+}
+function renderMaps(){
+  $('shop').querySelector('h2').textContent = 'Карты и задания';
+  tabsEl.style.display = 'none'; listEl.style.display = '';
+  shopCoins.textContent = Math.floor(save.coins) + ' 🪙';
+  const mapsHtml = MAPS.map(m=>{
+    const owned=save.ownedMaps.includes(m.id), selected=save.map===m.id;
+    const action = selected ? '<button class="buy sel" disabled>Выбрана</button>' : owned ? `<button class="buy" data-map="${m.id}">Выбрать</button>` : `<button class="buy ${save.coins>=m.price?'':'dim'}" data-buy-map="${m.id}"><span class="d"></span>${m.price}</button>`;
+    return `<div class="mapCard"><div class="mapPreview" style="background:${m.preview}"></div><div class="tx"><div class="nm">${m.name}</div><div class="ds">${m.desc}</div></div>${action}</div>`;
+  }).join('');
+  const questsHtml = QUESTS.map(q=>{
+    const done=!!save.quests[q.id], progress=questProgress(q), pct=Math.min(100,progress/q.goal*100);
+    return `<div class="questCard"><div class="questTop"><span>${q.title}</span><span>+${q.reward} 🪙</span></div><div class="questDesc">${q.desc}</div><div class="questBar"><i style="width:${done?100:pct}%"></i></div><div class="questDesc">${done?'Награда получена':progress+' / '+q.goal}</div>${!done && progress>=q.goal?`<button class="questClaim" data-claim-quest="${q.id}">Забрать награду</button>`:''}</div>`;
+  }).join('');
+  listEl.innerHTML = `<div class="profileSection">ВЫБЕРИ КАРТУ</div>${mapsHtml}<div class="profileSection">ЗАДАНИЯ</div>${questsHtml}<div class="hint">За выполненные задания можно получить дополнительные монеты. Прогресс сохраняется.</div>`;
+}
+listEl.addEventListener('click', e=>{
+  const claim=e.target.closest('[data-claim-quest]');
+  if(claim){const q=QUESTS.find(x=>x.id===claim.dataset.claimQuest);if(q&&!save.quests[q.id]&&questProgress(q)>=q.goal){save.quests[q.id]=true;earn(q.reward);persist();renderMaps();}return;}
+  const choose=e.target.closest('[data-map]');
+  if(choose){save.map=choose.dataset.map;persist();applyMap();renderMaps();return;}
+  const buy=e.target.closest('[data-buy-map]');
+  if(buy){const m=MAPS.find(x=>x.id===buy.dataset.buyMap);if(!m||save.ownedMaps.includes(m.id)||save.coins<m.price)return;save.coins-=m.price;save.ownedMaps.push(m.id);save.map=m.id;persist();applyMap();updateHud(false);renderMaps();}
+});
+
+function profileLevel(){
+  const xp = Math.max(0, save.stats.xp || 0);
+  const level = Math.floor(Math.sqrt(xp / 100)) + 1;
+  const floorXP = (level - 1) * (level - 1) * 100;
+  const nextXP = level * level * 100;
+  return { level, current: xp - floorXP, need: nextXP - floorXP, total: xp };
+}
+function renderProfile(){
+  $('shop').querySelector('h2').textContent = 'Профиль';
+  tabsEl.style.display = 'none'; listEl.style.display = '';
+  shopCoins.textContent = 'Ур. ' + profileLevel().level;
+  const lv = profileLevel();
+  const achievements = [
+    ['🥚','Первый шаг','Съесть первую еду',save.stats.food >= 1],
+    ['🍽️','Голодный','Съесть 25 единиц еды',save.stats.food >= 25],
+    ['🏆','Рекордсмен','Набрать 30 очков за один забег',Math.max(best,save.stats.bestRunScore||0) >= 30],
+    ['✨','Коллекционер','Подобрать 10 бонусов',save.stats.bonuses >= 10],
+    ['🪙','Копилка','Накопить 250 монет',save.coins >= 250],
+    ['🎮','Не сдаёмся','Сыграть 10 партий',save.stats.games >= 10]
+  ];
+  const ownedCount = Object.values(save.owned).reduce((n,a)=>n+a.length,0);
+  const ownedNames = [
+    ...save.owned.skin.map(id => SKINS.find(x=>x.id===id)?.name).filter(Boolean),
+    ...save.owned.trail.map(id => TRAILS.find(x=>x.id===id)?.name).filter(Boolean),
+    ...save.owned.size.map(id => SIZES.find(x=>x.id===id)?.name).filter(Boolean)
+  ];
+  listEl.innerHTML = `
+    <div class="profileHero"><div class="avatar">🐛</div><div style="flex:1;min-width:0">
+      <div class="profileNick">${escapeHTML(save.nickname)} <button class="x" id="renameProfile" style="width:30px;height:30px;font-size:13px;margin-left:4px">✎</button></div>
+      <div class="profileSub">Уровень ${lv.level} · ${lv.total} XP</div>
+      <div class="xpbar"><i style="width:${Math.min(100,lv.current/lv.need*100)}%"></i></div>
+      <div class="profileSub">${lv.current} / ${lv.need} XP до следующего уровня</div>
+    </div></div>
+    <div class="profileGrid">
+      <div class="metric"><b>${save.stats.games}</b><span>Сыграно партий</span></div>
+      <div class="metric"><b>${best}</b><span>Лучший результат</span></div>
+      <div class="metric"><b>${save.stats.food}</b><span>Съедено еды</span></div>
+      <div class="metric"><b>${save.stats.bonuses}</b><span>Подобрано бонусов</span></div>
+      <div class="metric"><b>${Math.floor(save.coins)}</b><span>Монет на счету</span></div>
+      <div class="metric"><b>${ownedCount}</b><span>Предметов открыто</span></div>
+    </div>
+    <div class="profileSection">ДОСТИЖЕНИЯ</div>
+    ${achievements.map(a=>`<div class="achievement ${a[3]?'':'locked'}"><span class="aico">${a[0]}</span><div><b>${a[1]}</b><small>${a[2]} ${a[3]?'· Получено':'· Пока закрыто'}</small></div></div>`).join('')}
+    <div class="profileSection">КОЛЛЕКЦИЯ · ${ownedCount}</div>
+    <div class="hint">${ownedNames.map(escapeHTML).join(' · ')}</div>
+  `;
+  $('renameProfile').addEventListener('click',()=>{
+    const name=prompt('Как тебя называть? (до 18 символов)',save.nickname);
+    if(name!==null && name.trim()){save.nickname=name.trim().slice(0,18);persist();renderProfile();}
+  });
+}
+function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+tabsEl.addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  tab = b.dataset.tab; renderShop(); listEl.scrollTop = 0;
+});
+listEl.addEventListener('click', e => {
+  const b = e.target.closest('.buy'); if (!b || b.disabled) return;
+  const { act, cat, id } = b.dataset;
+  const nope = () => b.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 220 });
+  if (act === 'buy'){
+    const it = CATS[cat].find(x => x.id === id);
+    if (save.coins < it.price) return nope();
+    save.coins -= it.price; save.owned[cat].push(id); save.eq[cat] = id;
+  } else if (act === 'eq'){
+    save.eq[cat] = id;
+  } else if (act === 'up'){
+    const u = UPGS.find(x => x.id === id), lvl = save.upg[id] || 0;
+    if (lvl >= u.prices.length || save.coins < u.prices[lvl]) return nope();
+    save.coins -= u.prices[lvl]; save.upg[id] = lvl + 1;
+  }
+  persist(); applyCosmetics(); updateHud(false); renderShop();
+});
+
+// ---------- следы ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+function emitTrail(){
+  const k = save.eq.trail;
+  if (k === 'none' || !tailPx || state !== 'play') return;
+  const { x, y } = tailPx, r = cell * .18;
+  if (k === 'sparks'){
+    for (let i = 0; i < 2; i++) trail.push({ k, x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-.5, .5), vy: rnd(-.5, .5), life: 30, max: 30, s: rnd(1.2, 2.6) });
+  } else if (k === 'bubbles'){
+    if (Math.random() < .5) trail.push({ k, x: x + rnd(-r, r), y, vx: rnd(-.15, .15), vy: -rnd(.3, .8), life: 50, max: 50, s: rnd(2, 5) });
+  } else if (k === 'ghost'){
+    trail.push({ k, x, y, vx: 0, vy: 0, life: 16, max: 16, s: cell * .34 });
+  } else if (k === 'stars'){
+    if (Math.random() < .4) trail.push({ k, x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-.2, .2), vy: rnd(-.3, .1), life: 40, max: 40, s: rnd(3, 6), rot: rnd(0, 3) });
+  } else if (k === 'fire'){
+    for (let i = 0; i < 2; i++) trail.push({ k, x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-.3, .3), vy: -rnd(.5, 1.2), life: 26, max: 26, s: rnd(2.5, 5) });
+  }
+  if (trail.length > 500) trail.splice(0, trail.length - 500);
+}
+function drawTrail(){
+  for (const p of trail){
+    const a = p.life / p.max;
+    if (p.k === 'sparks'){ ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.fill(); }
+    else if (p.k === 'bubbles'){ ctx.strokeStyle = `rgba(255,255,255,${a * .8})`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * (1 + (1 - a) * .8), 0, TAU); ctx.stroke(); }
+    else if (p.k === 'ghost'){ ctx.fillStyle = `rgba(255,255,255,${a * .2})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, TAU); ctx.fill(); }
+    else if (p.k === 'stars'){
+      ctx.fillStyle = `rgba(255,217,106,${a})`; ctx.beginPath();
+      for (let i = 0; i < 8; i++){ const ang = p.rot + i * Math.PI / 4, rr = i % 2 ? p.s * .35 : p.s; ctx.lineTo(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr); }
+      ctx.closePath(); ctx.fill();
+    } else if (p.k === 'fire'){
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `hsla(${10 + 40 * a},100%,52%,${a * .75})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * a + 1, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
+// ---------- отрисовка ----------
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const bodyColor = k => {
+  const t = Math.max(0, Math.min(1, k));
+  return `rgb(${TAIL_RGB.map((v, i) => Math.round(v + (HEAD_RGB[i] - v) * t)).join(',')})`;
+};
+const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+function drawGrid(){
+  const activeMap = MAPS.find(m => m.id === save.map) || MAPS[0];
+  ctx.fillStyle = activeMap.dot;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < COLS; x++){
+    ctx.beginPath(); ctx.arc(ox + (x + .5) * cell, oy + (y + .5) * cell, cell * .055, 0, TAU); ctx.fill();
+  }
+}
+function timerRing(x, y, r, frac, color, alpha){
+  ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, frac)); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+function drawFoods(){
+  for (const f of foods){
+    const age = gameTime - f.born, sec = age / 1000, lifeS = f.life / 1000;
+    const appear = Math.min(1, age / 280);
+    const phase = TAU * (2 * sec + 4 * sec * sec / lifeS);        // мигание ускоряется к концу
+    const alpha = .35 + .65 * (.5 + .5 * Math.sin(phase));
+    const x = cellX(f.x), y = cellY(f.y), r = cell * .3 * easeOutBack(appear);
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = cell * .6;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#0c0c0c'; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r * .36), 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    timerRing(x, y, cell * .46, 1 - age / f.life, '#fff', .55 * alpha);
+  }
+}
+function glyph(type, x, y, r){
+  ctx.fillStyle = ctx.strokeStyle = '#0c0c0c'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (type === 'shield'){
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * .62); ctx.lineTo(x + r * .55, y - r * .36); ctx.lineTo(x + r * .55, y + r * .04);
+    ctx.quadraticCurveTo(x + r * .52, y + r * .46, x, y + r * .68);
+    ctx.quadraticCurveTo(x - r * .52, y + r * .46, x - r * .55, y + r * .04);
+    ctx.lineTo(x - r * .55, y - r * .36); ctx.closePath(); ctx.fill();
+  } else if (type === 'slow'){
+    ctx.lineWidth = r * .2;
+    ctx.beginPath(); ctx.arc(x, y, r * .56, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - r * .34); ctx.lineTo(x, y); ctx.lineTo(x + r * .26, y + r * .16); ctx.stroke();
+  } else {
+    ctx.font = `800 ${r * 1.05}px -apple-system,system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(type === 'x2' ? '×2' : '−4', x, y + r * .06);
+  }
+}
+function drawBonus(){
+  if (!bonus) return;
+  const def = BONUS[bonus.type], age = gameTime - bonus.born, left = BONUS_LIFE - age;
+  const appear = Math.min(1, age / 300);
+  const blink = left < 3000 ? (.45 + .55 * (.5 + .5 * Math.sin(age / 1000 * TAU * (left < 1500 ? 7 : 3.5)))) : 1;
+  const x = cellX(bonus.x), y = cellY(bonus.y), r = cell * .4 * easeOutBack(appear);
+  const bob = Math.sin(age / 260) * cell * .04;
+  ctx.save(); ctx.globalAlpha = blink;
+  ctx.shadowColor = def.color; ctx.shadowBlur = cell * .9;
+  ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(x, y + bob, Math.max(0, r), 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = blink; glyph(bonus.type, x, y + bob, Math.max(0.01, r)); ctx.restore();
+  timerRing(x, y, cell * .52, left / BONUS_LIFE, def.color, .8 * blink);
+}
+
+
+function drawDebuff(){
+  if (!debuff) return;
+  const left = debuff.life - (gameTime - debuff.born);
+  const blink = left < 2200 ? (.45 + .55 * (.5 + .5 * Math.sin(gameTime / 1000 * TAU * 4))) : 1;
+  const x = cellX(debuff.x), y = cellY(debuff.y), r = cell * .38;
+  const color = debuff.type === 'bomb' ? '#ff5e68' : '#ff9b72';
+  ctx.save(); ctx.globalAlpha = blink; ctx.shadowColor = color; ctx.shadowBlur = cell * .75;
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#210d12'; ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=`900 ${cell*.55}px -apple-system,system-ui,sans-serif`;
+  ctx.fillText(debuff.type === 'bomb' ? '!' : '↗',x,y+1);
+  ctx.restore();
+  timerRing(x,y,cell*.51,left/debuff.life,color,.8*blink);
+}
+
+function drawSnake(e){
+  const n = snake.length, W = cell * COLS, H = cell * rows;
+  const P = snake.map((b, i) => {
+    const a = prev[Math.min(i, prev.length - 1)];
+    let dx = b.x - a.x, dy = b.y - a.y;
+    if (dx > 1) dx -= COLS; if (dx < -1) dx += COLS;
+    if (dy > 1) dy -= rows; if (dy < -1) dy += rows;
+    return { x: ox + (a.x + dx * e + .5) * cell, y: oy + (a.y + dy * e + .5) * cell };
+  });
+  tailPx = P[n - 1];
+  const bw = cell * (.74 + pop * .08), hr = cell * .46 * headMult * (1 + pop * .1);
+  const L = Math.max(n - 1, 7);
+
+  const S = [];
+  for (let j = n - 1; j >= 0; j--){
+    const s = j === 0 ? P[0] : mid(P[j - 1], P[j]);
+    const en = j === n - 1 ? P[n - 1] : mid(P[j], P[j + 1]);
+    const ct = P[j];
+    const len = Math.hypot(ct.x - s.x, ct.y - s.y) + Math.hypot(en.x - ct.x, en.y - ct.y);
+    const steps = Math.max(2, Math.ceil(len / (cell * .09)));
+    const i0 = j === 0 ? 0 : j - .5, i1 = j === n - 1 ? n - 1 : j + .5;
+    for (let q = 0; q <= steps; q++){
+      const t = 1 - q / steps, mt = 1 - t;
+      S.push(mt * mt * s.x + 2 * mt * t * ct.x + t * t * en.x,
+             mt * mt * s.y + 2 * mt * t * ct.y + t * t * en.y,
+             1 - (i0 + (i1 - i0) * t) / L);
+    }
+  }
+
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (const p of P){ minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+  const R = Math.max(bw / 2, hr) + 4;
+  const xs = [0], ys = [0];
+  if (minX - R < ox) xs.push(W); if (maxX + R > ox + W) xs.push(-W);
+  if (minY - R < oy) ys.push(H); if (maxY + R > oy + H) ys.push(-H);
+
+  let rim = 'rgb(48,48,54)';
+  if (active('slow')) rim = 'rgb(122,98,220)';
+  if (active('x2')) rim = 'rgb(214,170,40)';
+  if (active('shield')){
+    const left = effects.shield - gameTime;
+    rim = left < 1500 && Math.floor(left / 120) % 2 ? 'rgb(48,48,54)' : 'rgb(76,201,240)';
+  }
+
+  ctx.save();
+  if (xs.length > 1 || ys.length > 1){ ctx.beginPath(); ctx.rect(ox, oy, W, H); ctx.clip(); }
+  const dxh = Math.cos(headAng), dyh = Math.sin(headAng), nx = -dyh, ny = dxh;
+  for (const ax of xs) for (const ay of ys){
+    ctx.fillStyle = rim;
+    for (let i = 0; i < S.length; i += 3){ ctx.beginPath(); ctx.arc(S[i] + ax, S[i + 1] + ay, bw / 2 + 1.6, 0, TAU); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(P[0].x + ax, P[0].y + ay, hr + 1.6, 0, TAU); ctx.fill();
+    for (let i = 0; i < S.length; i += 3){
+      ctx.fillStyle = bodyColor(S[i + 2]);
+      ctx.beginPath(); ctx.arc(S[i] + ax, S[i + 1] + ay, bw / 2, 0, TAU); ctx.fill();
+    }
+    const H0 = P[0];
+    ctx.fillStyle = bodyColor(1); ctx.beginPath(); ctx.arc(H0.x + ax, H0.y + ay, hr, 0, TAU); ctx.fill();
+    for (const k of [-1, 1]){
+      const ex = H0.x + ax + dxh * hr * .24 + nx * k * hr * .38, ey = H0.y + ay + dyh * hr * .24 + ny * k * hr * .38;
+      ctx.fillStyle = '#0c0c0c'; ctx.beginPath(); ctx.arc(ex, ey, hr * .17, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawFx(){
+  for (const r of rings){
+    const a = r.life / 24, rad = cell * (.3 + (1 - a) * 1.1);
+    ctx.strokeStyle = `rgba(255,255,255,${a * .8})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
+  }
+  for (const p of parts){
+    ctx.globalAlpha = Math.max(0, p.life / 30); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(cell * .7)}px -apple-system,system-ui,sans-serif`;
+  for (const t of texts){
+    ctx.globalAlpha = Math.min(1, t.life / 25); ctx.fillStyle = t.color; ctx.fillText(t.s, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function frame(t){
+  const dt = Math.min(50, t - lastT); lastT = t;
+  let e = 1;
+  if (state === 'play'){
+    gameTime += dt;
+
+    for (let i = foods.length - 1; i >= 0; i--) if (gameTime - foods[i].born >= foods[i].life) foods.splice(i, 1);
+    ensureFood();
+    if (foods.length < FOOD_MAX && gameTime >= nextSpawn){ spawnFood(); nextSpawn = gameTime + 1500 + Math.random() * 2000; }
+    if (bonus && gameTime - bonus.born >= BONUS_LIFE) bonus = null;
+    if (debuff && gameTime - debuff.born >= debuff.life){ debuff = null; scheduleDebuff(); }
+    if (!debuff && gameTime >= nextDebuffAt) spawnDebuff();
+
+    for (const k in effects){
+      const left = effects[k] - gameTime;
+      if (left <= 0){ delete effects[k]; if (pills[k]){ pills[k].el.remove(); delete pills[k]; } }
+      else if (pills[k]){
+        pills[k].bar.style.width = (left / effDur[k] * 100) + '%';
+        pills[k].el.style.opacity = left < 1500 ? (Math.floor(left / 120) % 2 ? .35 : 1) : 1;
+      }
+    }
+
+    acc += dt * (queue.length ? RUSH : 1);
+    while (acc >= curStep && state === 'play'){ acc -= curStep; tick(); curStep = stepMs(); }
+    e = state === 'play' ? Math.min(1, acc / curStep) : 1;
+    emitTrail();
+  }
+  const target = Math.atan2(dir.y, dir.x);
+  const diff = ((target - headAng + Math.PI * 3) % TAU) - Math.PI;
+  headAng += diff * 0.35;
+
+  pop *= .9;
+  for (let i = parts.length - 1; i >= 0; i--){ const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vx *= .95; p.vy *= .95; if (--p.life <= 0) parts.splice(i, 1); }
+  for (let i = rings.length - 1; i >= 0; i--) if (--rings[i].life <= 0) rings.splice(i, 1);
+  for (let i = texts.length - 1; i >= 0; i--){ texts[i].y -= .45; if (--texts[i].life <= 0) texts.splice(i, 1); }
+  for (let i = trail.length - 1; i >= 0; i--){ const p = trail[i]; p.x += p.vx; p.y += p.vy; if (p.k === 'stars') p.rot += .08; if (--p.life <= 0) trail.splice(i, 1); }
+
+  ctx.clearRect(0, 0, w, h);
+  if (snake){ drawGrid(); drawFoods(); drawBonus(); drawDebuff(); drawTrail(); drawSnake(e); drawFx(); }
+  requestAnimationFrame(frame);
+}
+
+applyCosmetics(); applyMap();
+layout(); reset(); ui();
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{})); }
+</script>
+</body>
+</html>
